@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>shakti vihar kiosk to shakti vihar 400 kva</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          crossorigin=""></script>
+
+  <style>
+    html, body, #map {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .leaflet-container {
+      background: #e9edf1;
+    }
+
+    .route-point {
+      background: transparent;
+      border: 0;
+    }
+
+    .pin {
+      width: 18px;
+      height: 18px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2px solid #fff;
+      box-shadow: 0 1px 5px rgba(0,0,0,.45);
+      position: relative;
+    }
+
+    .pin::after {
+      content: "";
+      width: 5px;
+      height: 5px;
+      position: absolute;
+      left: 4.5px;
+      top: 4.5px;
+      border-radius: 50%;
+      background: white;
+    }
+
+    .pin.start { background: #ea4335; }
+    .pin.end { background: #1a73e8; }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 4px;
+      box-shadow: 0 2px 10px rgba(0,0,0,.30);
+      padding: 0;
+    }
+
+    .leaflet-popup-content {
+      margin: 0;
+      width: 352px !important;
+    }
+
+    .popup-card {
+      color: #202124;
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 16px 16px 14px;
+    }
+
+    .popup-title {
+      font-size: 16px;
+      font-weight: 600;
+      padding-right: 26px;
+      margin-bottom: 18px;
+      line-height: 1.35;
+      text-transform: lowercase;
+    }
+
+    .popup-subtitle {
+      margin-bottom: 26px;
+      color: #3c4043;
+    }
+
+    .popup-distance {
+      margin-bottom: 18px;
+      color: #3c4043;
+    }
+
+    .popup-footer {
+      border-top: 1px solid #e8eaed;
+      margin: 0 -16px -14px;
+      padding: 12px 16px 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #5f6368;
+      font-size: 12px;
+    }
+
+    .arrow {
+      font-size: 16px;
+      color: #80868b;
+    }
+
+    .action {
+      font-size: 18px;
+      color: #6f7478;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .action:hover { color: #202124; }
+
+    .vertex-tooltip {
+      background: #fff;
+      color: #202124;
+      border: 1px solid #dadce0;
+      border-radius: 2px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.25);
+      font-size: 12px;
+      padding: 3px 6px;
+    }
+
+    .leaflet-popup-tip {
+      box-shadow: 1px 1px 4px rgba(0,0,0,.12);
+    }
+
+    .info-note {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 500;
+      background: rgba(255,255,255,.9);
+      border-radius: 3px;
+      padding: 5px 8px;
+      font-size: 11px;
+      color: #555;
+      box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    }
+  </style>
+</head>
+
+<body>
+<div id="map"></div>
+
+<script>
+  // Exact coordinates imported from:
+  // FLC North- shakti vihar kiosk to shakti vihar 400 kva.csv
+  const route = [
+    [28.693683, 77.130700],
+    [28.693733, 77.130617],
+    [28.694167, 77.130533],
+    [28.694600, 77.130450],
+    [28.694650, 77.130350],
+    [28.694667, 77.130100],
+    [28.694617, 77.129733],
+    [28.694600, 77.129167]
+  ];
+
+  const start = route[0];
+  const end = route[route.length - 1];
+
+  const map = L.map("map", {
+    zoomControl: true,
+    attributionControl: true
+  });
+
+  // Interactive OpenStreetMap base map.
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 20,
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(map);
+
+  // Route shadow, then the main route line.
+  L.polyline(route, {
+    color: "#ffffff",
+    weight: 7,
+    opacity: 0.9,
+    lineJoin: "round"
+  }).addTo(map);
+
+  const routeLine = L.polyline(route, {
+    color: "#1a73e8",
+    weight: 5,
+    opacity: 1,
+    lineJoin: "round"
+  }).addTo(map);
+
+  // Intermediate imported GPS points.
+  route.slice(1, -1).forEach((point, index) => {
+    L.circleMarker(point, {
+      radius: 4.5,
+      color: "#1a73e8",
+      weight: 2,
+      fillColor: "#ffffff",
+      fillOpacity: 1
+    })
+    .addTo(map)
+    .bindTooltip(`Route point ${index + 1}`, {
+      className: "vertex-tooltip",
+      direction: "top",
+      offset: [0, -6]
+    });
+  });
+
+  function pinIcon(type) {
+    return L.divIcon({
+      className: "route-point",
+      html: `<div class="pin ${type}"></div>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 21]
+    });
+  }
+
+  const startMarker = L.marker(start, {
+    icon: pinIcon("start"),
+    title: "Start of Garmin Track"
+  }).addTo(map);
+
+  const endMarker = L.marker(end, {
+    icon: pinIcon("end"),
+    title: "End of Garmin Track"
+  }).addTo(map);
+
+  startMarker.bindTooltip("Start of Garmin Track", { direction: "top" });
+  endMarker.bindTooltip("End of Garmin Track", { direction: "top" });
+
+  const popupHtml = `
+    <div class="popup-card">
+      <div class="popup-title">shakti vihar kiosk to shakti vihar 400 kva</div>
+      <div class="popup-subtitle">Statistics computed from imported data</div>
+      <div class="popup-distance">Distance: 0.1 miles</div>
+      <div class="popup-footer">
+        <span class="arrow">↔</span>
+        <span>235 m</span>
+        <span style="margin-left:auto" class="action" title="Edit">✎</span>
+        <span class="action" title="Snapshot">▣</span>
+        <span class="action" title="Delete">🗑</span>
+      </div>
+    </div>`;
+
+  const routeCenter = L.latLng(28.69436, 77.13042);
+
+  const popup = L.popup({
+    closeButton: true,
+    autoClose: false,
+    closeOnClick: false,
+    offset: [0, -6],
+    maxWidth: 370
+  })
+  .setLatLng(routeCenter)
+  .setContent(popupHtml)
+  .openOn(map);
+
+  // Keep the exact route comfortably visible.
+  const bounds = L.latLngBounds(route);
+  map.fitBounds(bounds.pad(0.9), {
+    paddingTopLeft: [120, 80],
+    paddingBottomRight: [120, 80],
+    maxZoom: 18
+  });
+
+  // Clicking the line reopens the route information card.
+  routeLine.on("click", function(e) {
+    popup.setLatLng(e.latlng).openOn(map);
+  });
+</script>
+</body>
+</html>
